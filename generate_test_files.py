@@ -67,67 +67,99 @@ test_employees = [
     }
 ]
 
+def load_chinese_font(font_size):
+    """
+    尝试加载多种可能的中文字体
+    """
+    # 常见的中文字体路径（按优先级排序）
+    font_paths = [
+        # macOS系统字体
+        "/System/Library/Fonts/PingFang.ttc",
+        "/System/Library/Fonts/STHeiti Light.ttc",
+        "/System/Library/Fonts/STHeiti Medium.ttc",
+        "/System/Library/Fonts/华文细黑.ttc",
+        "/System/Library/Fonts/华文黑体.ttc",
+        # Windows系统字体（通过Wine或跨平台环境）
+        "C:/Windows/Fonts/simhei.ttf",
+        "C:/Windows/Fonts/simsun.ttc",
+        "C:/Windows/Fonts/msyh.ttc",
+        # Linux系统字体
+        "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+        "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    ]
+    
+    for font_path in font_paths:
+        try:
+            if os.path.exists(font_path):
+                font = ImageFont.truetype(font_path, font_size)
+                print(f"成功加载字体: {font_path} (字号: {font_size})")
+                return font
+        except Exception as e:
+            continue
+    
+    # 如果所有字体都加载失败，尝试使用默认字体
+    print("警告: 无法加载中文字体，将使用默认字体（可能无法正确显示中文）")
+    return ImageFont.load_default()
+
 def generate_test_image(employee, output_path):
     """
     生成包含员工信息的测试图像
     使用更大的字号和更清晰的字体，提高OCR识别准确率
     """
-    # 创建更大的白色背景图像
-    img_width = 1200
-    img_height = 1600
+    # 创建A4尺寸的图像（2480 x 3508像素，300 DPI）
+    img_width = 2480
+    img_height = 3508
     background_color = (255, 255, 255)  # 白色
     img = Image.new('RGB', (img_width, img_height), background_color)
     draw = ImageDraw.Draw(img)
     
-    # 尝试加载中文字体
-    try:
-        # 尝试使用系统默认中文字体
-        font_path = "/System/Library/Fonts/PingFang.ttc"  # macOS默认字体
-        font_title = ImageFont.truetype(font_path, 60)
-        font_keyword = ImageFont.truetype(font_path, 48)  # 关键字使用更大的字体
-        font_large = ImageFont.truetype(font_path, 40)
-        font_medium = ImageFont.truetype(font_path, 32)
-    except:
-        # 如果加载失败，使用默认字体
-        font_title = ImageFont.load_default()
-        font_keyword = ImageFont.load_default()
-        font_large = ImageFont.load_default()
-        font_medium = ImageFont.load_default()
+    # 加载不同字号的中文字体
+    print(f"\n正在为文件生成字体...")
+    font_title = load_chinese_font(120)       # 标题：120号
+    font_keyword = load_chinese_font(100)     # 关键字：100号（姓名、身份证号）
+    font_large = load_chinese_font(80)        # 大字体：80号
+    font_medium = load_chinese_font(60)      # 中字体：60号
     
     # 文本颜色
     text_color = (0, 0, 0)  # 纯黑色，提高对比度
+    
+    # 边距设置
+    margin_left = 200
+    margin_top = 150
     
     # 绘制标题
     title = f"{employee['file_type']}"
     # 计算标题居中位置
     title_bbox = draw.textbbox((0, 0), title, font=font_title)
     title_width = title_bbox[2] - title_bbox[0]
-    draw.text(((img_width - title_width) // 2, 60), title, fill=text_color, font=font_title)
+    draw.text(((img_width - title_width) // 2, margin_top), title, fill=text_color, font=font_title)
     
     # 绘制分隔线
-    draw.line([(100, 150), (1100, 150)], fill=text_color, width=3)
+    line_y = margin_top + 180
+    draw.line([(margin_left, line_y), (img_width - margin_left, line_y)], fill=text_color, width=6)
     
     # 特别突出显示姓名和身份证号
     # 这是OCR识别的关键信息
-    y_position = 200
+    y_position = line_y + 100
     
     # 绘制姓名（使用最大的字体）
     name_line = f"姓名: {employee['name']}"
-    draw.text((100, y_position), name_line, fill=text_color, font=font_keyword)
-    y_position += 80
+    draw.text((margin_left, y_position), name_line, fill=text_color, font=font_keyword)
+    y_position += 150
     
     # 绘制身份证号
     id_line = f"身份证号: {employee['id_card']}"
-    draw.text((100, y_position), id_line, fill=text_color, font=font_keyword)
-    y_position += 80
+    draw.text((margin_left, y_position), id_line, fill=text_color, font=font_keyword)
+    y_position += 150
     
     # 绘制分隔线
-    draw.line([(100, y_position), (1100, y_position)], fill=text_color, width=2)
-    y_position += 40
+    draw.line([(margin_left, y_position), (img_width - margin_left, y_position)], fill=text_color, width=4)
+    y_position += 100
     
     # 绘制其他内容
     lines = employee['content'].split('\n')
-    line_height = 50
+    line_height = 90
     
     for line in lines:
         # 跳过已经绘制的姓名和身份证号行
@@ -136,22 +168,24 @@ def generate_test_image(employee, output_path):
         
         # 特殊处理其他关键字行
         if '入职' in line or '体检' in line or '证书' in line or '性别' in line or '出生日期' in line:
-            draw.text((100, y_position), line, fill=text_color, font=font_large)
+            draw.text((margin_left, y_position), line, fill=text_color, font=font_large)
         else:
-            draw.text((100, y_position), line, fill=text_color, font=font_medium)
+            draw.text((margin_left, y_position), line, fill=text_color, font=font_medium)
         
         y_position += line_height
         
         # 防止文本超出图像范围
-        if y_position > img_height - 80:
+        if y_position > img_height - 150:
             break
     
     # 不添加噪点，保持图像清晰
     # 实际使用时，扫描件可能会有噪点，但为了测试OCR功能，我们先使用清晰的图像
     
     # 保存图像（使用最高质量）
-    img.save(output_path, 'JPEG', quality=95)
+    img.save(output_path, 'JPEG', quality=100)
     print(f"生成测试文件: {output_path}")
+    print(f"图像尺寸: {img_width} x {img_height} 像素")
+    print(f"标题字号: 120, 关键字字号: 100, 大字体: 80, 中字体: 60")
 
 def generate_all_test_files():
     """
@@ -167,7 +201,7 @@ def generate_all_test_files():
     
     # 生成10个测试文件
     print(f"开始生成10个测试文件到: {messy_folder}")
-    print("=" * 60)
+    print("=" * 80)
     
     for i, employee in enumerate(test_employees, 1):
         # 生成随机文件名，模拟乱码或日期命名的文件
@@ -182,14 +216,13 @@ def generate_all_test_files():
         generate_test_image(employee, output_path)
         
         # 输出文件信息
-        print(f"  文件 {i}:")
+        print(f"\n  文件 {i}:")
         print(f"    原始文件名: {filename}")
         print(f"    员工姓名: {employee['name']}")
         print(f"    身份证号: {employee['id_card']}")
         print(f"    文件类型: {employee['file_type']}")
-        print()
     
-    print("=" * 60)
+    print("\n" + "=" * 80)
     print(f"成功生成 {len(test_employees)} 个测试文件！")
     print(f"文件位置: {messy_folder}")
     print("\n现在可以运行以下命令来处理这些文件:")
