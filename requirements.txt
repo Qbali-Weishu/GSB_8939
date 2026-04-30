@@ -1,0 +1,15 @@
+# OCR相关依赖
+pytesseract>=0.3.10
+easyocr>=1.7.0
+
+# 图像处理依赖
+Pillow>=10.0.1
+opencv-python>=4.8.1.78
+numpy>=1.26.0
+
+# PDF处理依赖
+pdf2image>=1.16.3
+pypdf>=3.17.1
+
+# 其他工具
+python-docx>=0.8.11
